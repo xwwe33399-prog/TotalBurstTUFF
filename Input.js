@@ -8,7 +8,7 @@ export class Input {
     addEventListener('keydown', (event) => {
       if (event.target instanceof HTMLElement && event.target.isContentEditable) return;
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyR'].includes(event.code)) event.preventDefault();
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyR', 'Escape'].includes(event.code)) event.preventDefault();
       if (event.code === 'Space' && !event.repeat) this.jumpPressed = true;
       if (event.code === 'KeyZ' && !event.repeat) this.viewPressed = true;
       if (event.code === 'KeyR' && !event.repeat) this.reloadPressed = true;
@@ -28,3 +28,4 @@ export class Input {
   consumeSlide() { const pressed = this.slidePressed; this.slidePressed = false; return pressed; }
   clearJump() { this.jumpPressed = false; }
 }
+
