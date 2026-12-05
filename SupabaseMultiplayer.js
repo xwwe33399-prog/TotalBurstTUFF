@@ -40,8 +40,16 @@ export class SupabaseMultiplayer {
       .on('presence', { event: 'sync' }, () => this.updatePresence())
       .on('broadcast', { event: 'player-state' }, ({ payload }) => this.callbacks.onPlayerState?.(payload))
       .on('broadcast', { event: 'player-action' }, ({ payload }) => this.callbacks.onPlayerAction?.(payload))
-      .on('broadcast', { event: 'chat-message' }, ({ payload }) => this.callbacks.onChatMessage?.(payload))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'player_stats' }, () => { void this.refreshLeaderboard(); });
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'player_stats' }, () => { void this.refreshLeaderboard(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'game_chat' }, ({ new: row }) => {
+        this.callbacks.onChatMessage?.({
+          id: row.id,
+          user_id: row.user_id,
+          username: row.username,
+          text: row.message,
+          created_at: row.created_at,
+        });
+      });
 
     await new Promise((resolve, reject) => {
       const timeout = window.setTimeout(() => reject(new Error('Realtime lobby timed out.')), 12000);
@@ -53,6 +61,7 @@ export class SupabaseMultiplayer {
           if (trackError && trackError !== 'ok') console.warn('Presence could not be tracked:', trackError);
           this.updatePresence();
           await this.refreshLeaderboard();
+          await this.loadChatHistory();
           resolve();
         } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
           window.clearTimeout(timeout);
@@ -84,6 +93,21 @@ export class SupabaseMultiplayer {
     if (!error) this.callbacks.onLeaderboard?.(data || []);
   }
 
+  async loadChatHistory() {
+    if (!this.client) return;
+    const { data, error } = await this.client.from('game_chat')
+      .select('id,user_id,username,message,created_at')
+      .order('created_at', { ascending: false })
+      .limit(40);
+    if (!error) this.callbacks.onChatHistory?.((data || []).reverse().map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      username: row.username,
+      text: row.message,
+      created_at: row.created_at,
+    })));
+  }
+
   async saveProfile() {
     if (!this.client || !this.userId) return;
     const { error } = await this.client.from('player_stats').upsert({
@@ -111,14 +135,17 @@ export class SupabaseMultiplayer {
     if (this.connected) void this.channel.send({ type: 'broadcast', event: 'player-action', payload: { ...action, user_id: this.userId, username: this.username } }).catch(() => {});
   }
 
-  sendChat(text) {
+  async sendChat(text) {
     if (!this.connected) return false;
-    void this.channel.send({
-      type: 'broadcast',
-      event: 'chat-message',
-      payload: { user_id: this.userId, username: this.username, text: String(text).slice(0, 120) },
-    }).catch(() => {});
-    return true;
+    const message = String(text).trim().slice(0, 120);
+    if (!message) return false;
+    const { data, error } = await this.client.from('game_chat').insert({
+      user_id: this.userId,
+      username: this.username,
+      message,
+    }).select('id,user_id,username,message,created_at').single();
+    if (error) throw error;
+    return data;
   }
 
   async updatePing() {
@@ -148,3 +175,4 @@ export function cleanUsername(value) {
   const cleaned = String(value || '').replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 16);
   return cleaned || 'Player';
 }
+
