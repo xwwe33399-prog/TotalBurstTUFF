@@ -17,6 +17,9 @@ create table if not exists public.game_chat (
   created_at timestamptz not null default now()
 );
 
+create index if not exists game_chat_created_at_idx
+  on public.game_chat (created_at desc);
+
 alter table public.player_stats enable row level security;
 revoke all on table public.player_stats from anon, authenticated;
 grant select, insert, update on table public.player_stats to authenticated;
@@ -95,3 +98,4 @@ drop trigger if exists touch_player_stats_updated_at on public.player_stats;
 create trigger touch_player_stats_updated_at
   before update on public.player_stats
   for each row execute function public.touch_player_stats_updated_at();
+
