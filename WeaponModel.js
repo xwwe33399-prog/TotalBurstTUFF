@@ -1,6 +1,6 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const WEAPON_URL = new URL('../../assets/low-poly_model_1006.glb', import.meta.url);
+const WEAPON_URL = new URL('./low-poly_model_1006.glb', import.meta.url);
 
 export async function loadWeapon(camera) {
   const gltf = await new GLTFLoader().loadAsync(WEAPON_URL.href);
@@ -36,3 +36,4 @@ export function animateWeapon(weapon, dt, player) {
   weapon.rotation.y = data.baseRotationY + sway * 0.008;
   weapon.rotation.x = -data.recoil * 0.045;
 }
+
