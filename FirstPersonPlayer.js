@@ -37,12 +37,15 @@ export class FirstPersonPlayer {
     this.avatarHeight = 2.1;
     this.health = 100;
     this.lastAttacker = null;
+    this.lastAttackerName = 'Player';
+    this.lastHitWasHeadshot = false;
+    this.sensitivity = 1;
     this.isMoving = false;
     this.isCrouching = false;
     this.isSliding = false;
     this.camera.rotation.order = 'YXZ';
 
-    const texture = new THREE.TextureLoader().load(new URL('../../assets/player.png', import.meta.url).href);
+    const texture = new THREE.TextureLoader().load(new URL('./player.png', import.meta.url).href);
     texture.colorSpace = THREE.SRGBColorSpace;
     this.avatar = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
     this.avatar.scale.set(1.6, this.avatarHeight, 1);
@@ -69,8 +72,8 @@ export class FirstPersonPlayer {
   }
 
   look(deltaX, deltaY) {
-    this.yaw -= deltaX * 0.002;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - deltaY * 0.002, -1.35, 1.35);
+    this.yaw -= deltaX * 0.002 * this.sensitivity;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - deltaY * 0.002 * this.sensitivity, -1.35, 1.35);
   }
 
   update(dt) {
@@ -152,12 +155,16 @@ export class FirstPersonPlayer {
     this.updateCamera(1);
   }
 
-  takeDamage(amount, attackerId) {
+  takeDamage(amount, attackerId, headshot = false, attackerName = 'Player') {
     if (this.health <= 0) return false;
     this.health = Math.max(0, this.health - amount);
     this.lastAttacker = attackerId || null;
+    this.lastAttackerName = attackerName || 'Player';
+    this.lastHitWasHeadshot = Boolean(headshot);
+    this.onDamage?.({ amount, headshot: this.lastHitWasHeadshot, attackerId: this.lastAttacker });
     if (this.health === 0) {
-      this.onDeath?.(this.lastAttacker);
+      this.audio?.playAt('death', this.position, 0.22);
+      this.onDeath?.(this.lastAttacker, this.lastHitWasHeadshot, this.lastAttackerName);
       window.setTimeout(() => {
         this.position.copy(this.spawn);
         this.velocityY = 0;
@@ -203,3 +210,4 @@ export class FirstPersonPlayer {
     }
   }
 }
+
