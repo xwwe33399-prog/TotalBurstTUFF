@@ -297,11 +297,18 @@ function handleRemoteAction(action) {
     const origin = new THREE.Vector3(action.origin?.x ?? NaN, action.origin?.y ?? NaN, action.origin?.z ?? NaN);
     const direction = new THREE.Vector3(action.direction?.x ?? NaN, action.direction?.y ?? NaN, action.direction?.z ?? NaN).normalize();
     if (Number.isFinite(origin.x) && Number.isFinite(direction.x)) {
-      const mapHit = mapHitForShot(origin, direction);
-      const playerHit = action.user_id !== network.userId ? shotHitsLocalPlayer(action, mapHit) : null;
-      const remoteHit = nearestRemotePlayerHit(origin, direction, action.user_id);
-      const nearestPlayerDistance = Math.min(playerHit?.distance ?? Infinity, remoteHit?.distance ?? Infinity);
-      if (mapHit && mapHit.distance < nearestPlayerDistance) addBulletMark(mapHit);
+      if (action.impact?.point && action.impact?.normal) {
+        addBulletMark({
+          point: new THREE.Vector3(action.impact.point.x, action.impact.point.y, action.impact.point.z),
+          normal: new THREE.Vector3(action.impact.normal.x, action.impact.normal.y, action.impact.normal.z),
+        });
+      } else if (!('impact' in action)) {
+        const mapHit = mapHitForShot(origin, direction);
+        const playerHit = action.user_id !== network.userId ? shotHitsLocalPlayer(action, mapHit) : null;
+        const remoteHit = nearestRemotePlayerHit(origin, direction, action.user_id);
+        const nearestPlayerDistance = Math.min(playerHit?.distance ?? Infinity, remoteHit?.distance ?? Infinity);
+        if (mapHit && mapHit.distance < nearestPlayerDistance) addBulletMark(mapHit);
+      }
       if (playerHit) {
         const damage = playerHit.headshot ? 100 : 34;
         player.takeDamage(damage, action.user_id, playerHit.headshot, action.username);
@@ -348,12 +355,17 @@ weaponSystem.onShot = () => {
   const direction = camera.getWorldDirection(new THREE.Vector3());
   const mapHit = mapHitForShot(origin, direction);
   const remoteHit = nearestRemotePlayerHit(origin, direction, network.userId);
-  if (mapHit && (!remoteHit || mapHit.distance < remoteHit.distance)) addBulletMark(mapHit);
+  const impact = mapHit && (!remoteHit || mapHit.distance < remoteHit.distance) ? {
+    point: { x: mapHit.point.x, y: mapHit.point.y, z: mapHit.point.z },
+    normal: { x: mapHit.normal.x, y: mapHit.normal.y, z: mapHit.normal.z },
+  } : null;
+  if (impact) addBulletMark(mapHit);
   network.sendAction({
     type: 'shot',
     position: { x: player.position.x, y: player.position.y + player.currentEyeHeight * 0.7, z: player.position.z },
     origin: { x: origin.x, y: origin.y, z: origin.z },
     direction: { x: direction.x, y: direction.y, z: direction.z },
+    impact,
   });
 };
 weaponSystem.onReload = () => network.sendAction({
@@ -425,6 +437,7 @@ function showPauseMenu() {
   playerList.classList.remove('players-visible');
   playerList.setAttribute('aria-hidden', 'true');
   gamePaused = true;
+  input.clear();
   gameRoot.classList.remove('game-active');
   pauseMenu.classList.remove('hidden');
   pauseMenu.setAttribute('aria-hidden', 'false');
@@ -628,7 +641,7 @@ function frame() {
     player.update(dt);
     animateWeapon(weaponModel, dt, player);
     stateSendTimer += dt;
-    if (stateSendTimer >= 0.1) {
+    if (stateSendTimer >= 0.05) {
       stateSendTimer = 0;
       if (network.connected) network.sendState({
         x: player.position.x, y: player.position.y, z: player.position.z,
