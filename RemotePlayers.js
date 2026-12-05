@@ -20,7 +20,8 @@ export class RemotePlayers {
       this.players.set(state.user_id, remote);
     }
     remote.state = state;
-    remote.target.set(state.x, state.y + (state.crouching ? 0.7 : 1.05), state.z);
+    const height = state.crouching || state.sliding ? 1.35 : 2.1;
+    remote.target.set(state.x, state.y + height * 0.5, state.z);
   }
 
   setPresent(ids) {
@@ -37,10 +38,18 @@ export class RemotePlayers {
     const alpha = 1 - Math.exp(-12 * delta);
     for (const remote of this.players.values()) {
       remote.sprite.position.lerp(remote.target, alpha);
-      const targetHeight = remote.state?.crouching ? 1.35 : 2.1;
+      const targetHeight = remote.state?.crouching || remote.state?.sliding ? 1.35 : 2.1;
       remote.sprite.scale.y += (targetHeight - remote.sprite.scale.y) * alpha;
     }
   }
 
-  values() { return [...this.players.values()].map((remote) => remote.state); }
+  values() {
+    return [...this.players.values()].map((remote) => ({
+      ...remote.state,
+      x: remote.sprite.position.x,
+      y: remote.sprite.position.y - remote.sprite.scale.y * 0.5,
+      z: remote.sprite.position.z,
+    }));
+  }
 }
+
