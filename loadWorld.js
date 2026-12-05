@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const MAP_URL = new URL('../../assets/low_poly_industrial_zone.glb', import.meta.url);
+const MAP_URL = new URL('./low_poly_industrial_zone.glb', import.meta.url);
 
 export async function loadWorld(scene) {
   const gltf = await new GLTFLoader().loadAsync(MAP_URL.href);
@@ -91,3 +91,4 @@ export async function loadWorld(scene) {
     },
   };
 }
+
